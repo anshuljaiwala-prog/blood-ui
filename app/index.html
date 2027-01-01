@@ -1,0 +1,546 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Bot Tracker — Multi-Market Operations</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="shell">
+    <!-- Sidebar -->
+    <aside class="sidebar" id="sidebar" aria-label="Primary navigation">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true">
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
+            <rect x="2" y="2" width="5" height="5" rx="1" stroke="currentColor" stroke-width="1.5"/>
+            <rect x="9" y="2" width="5" height="5" rx="1" stroke="currentColor" stroke-width="1.5"/>
+            <rect x="2" y="9" width="5" height="5" rx="1" stroke="currentColor" stroke-width="1.5"/>
+            <rect x="9" y="9" width="5" height="5" rx="1" stroke="currentColor" stroke-width="1.5"/>
+          </svg>
+        </span>
+        <span class="brand-name">Bot Tracker</span>
+        <span class="brand-mode" id="global-status-pill">Normal</span>
+      </div>
+
+      <nav class="nav-group" aria-label="Workspace views">
+        <div class="nav-label">Operations</div>
+        <button class="nav-item is-active" data-view="overview" type="button">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg>
+          <span>Overview</span>
+          <span class="nav-count" id="nav-break-count">0</span>
+        </button>
+        <button class="nav-item" data-view="bots" type="button">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 8V4H8"/><rect width="16" height="12" x="4" y="8" rx="2"/><path d="M2 14h2"/><path d="M20 14h2"/><path d="M15 13v2"/><path d="M9 13v2"/></svg>
+          <span>Bots</span>
+          <span class="nav-count muted" id="nav-bot-count">0</span>
+        </button>
+        <button class="nav-item" data-view="upload" type="button">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" x2="12" y1="3" y2="15"/></svg>
+          <span>Upload bot</span>
+        </button>
+        <button class="nav-item" data-view="trade" type="button">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m16 3 4 4-4 4"/><path d="M20 7H4"/><path d="m8 21-4-4 4-4"/><path d="M4 17h16"/></svg>
+          <span>Trade &amp; blotter</span>
+        </button>
+
+        <div class="nav-label nav-label-spaced">Controls</div>
+        <button class="nav-item" data-view="recon" type="button">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+          <span>Recon &amp; ledger</span>
+        </button>
+        <button class="nav-item" data-view="risk" type="button">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10"/></svg>
+          <span>Risk &amp; drills</span>
+        </button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div class="market-clocks" id="market-clocks" aria-label="Market session status"></div>
+        <div class="shortcut-hint">
+          <span><kbd>1</kbd>–<kbd>6</kbd> switch view</span>
+          <span><kbd>k</kbd> kill switch</span>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Workspace -->
+    <div class="workspace">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button class="icon-btn mobile-only" id="mobile-menu-btn" type="button" aria-label="Toggle navigation">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><line x1="4" y1="6" x2="20" y2="6"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="18" x2="20" y2="18"/></svg>
+          </button>
+          <div>
+            <h1 class="page-title" id="page-title">Overview</h1>
+            <p class="page-subtitle" id="page-subtitle">Exception queue, cross-market exposure, and intraday P&amp;L</p>
+          </div>
+        </div>
+
+        <div class="topbar-right">
+          <div class="search-wrap">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+            <input id="global-search" type="search" placeholder="Search bots, symbols, ExecID" aria-label="Search bots, symbols, or ExecID" />
+            <kbd>/</kbd>
+          </div>
+          <button class="btn btn-secondary" id="quick-upload-btn" type="button">Upload bot</button>
+          <button class="btn btn-danger" id="kill-switch-btn" type="button">Kill switch</button>
+        </div>
+      </header>
+
+      <main class="content" id="main-content">
+        <!-- View 1: Overview -->
+        <section class="view is-active" data-view="overview" aria-label="Overview">
+          <div class="kpi-grid">
+            <div class="kpi-card">
+              <div class="kpi-label">Active bots</div>
+              <div class="kpi-value" id="kpi-active-bots">0</div>
+              <div class="kpi-meta" id="kpi-active-meta">Across 0 venues</div>
+            </div>
+            <div class="kpi-card">
+              <div class="kpi-label">Open breaks</div>
+              <div class="kpi-value" id="kpi-open-breaks">0</div>
+              <div class="kpi-meta" id="kpi-breaks-meta">0 alert, 0 watch</div>
+            </div>
+            <div class="kpi-card">
+              <div class="kpi-label">Day net P&amp;L (USD)</div>
+              <div class="kpi-value" id="kpi-pnl">$0</div>
+              <div class="kpi-meta" id="kpi-pnl-meta">After fees and FX</div>
+            </div>
+            <div class="kpi-card">
+              <div class="kpi-label">Avg shortfall</div>
+              <div class="kpi-value" id="kpi-shortfall">0.0 bps</div>
+              <div class="kpi-meta">Signal to fill (Perold IS)</div>
+            </div>
+          </div>
+
+          <div class="overview-split">
+            <div class="panel">
+              <div class="panel-header">
+                <div>
+                  <h2 class="panel-title">Intraday net P&amp;L vs decision benchmark</h2>
+                  <p class="panel-desc">Linked from Signal.decision_px to authoritative Drop Copy fills</p>
+                </div>
+                <div class="legend">
+                  <span class="legend-item"><span class="legend-dot primary"></span>Realized (USD)</span>
+                  <span class="legend-item"><span class="legend-dot neutral"></span>Paper benchmark</span>
+                </div>
+              </div>
+              <div class="chart-wrap" id="pnl-chart" aria-label="Intraday net P&amp;L chart"></div>
+            </div>
+
+            <div class="panel">
+              <div class="panel-header">
+                <div>
+                  <h2 class="panel-title">Exception queue</h2>
+                  <p class="panel-desc">Healthy bots stay quiet; only breaks require action</p>
+                </div>
+                <button class="btn-ghost" type="button" id="reset-demo-btn">Reset data</button>
+              </div>
+              <div class="break-list" id="overview-breaks"></div>
+            </div>
+          </div>
+
+          <div class="panel">
+            <div class="panel-header">
+              <div>
+                <h2 class="panel-title">Consolidated cross-market exposure</h2>
+                <p class="panel-desc">Native currency preserved alongside timestamped USD conversion</p>
+              </div>
+              <span class="meta-mono" id="fx-stamp">FX as of UTC 08:14</span>
+            </div>
+            <div class="table-wrap">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Venue</th>
+                    <th>Asset class</th>
+                    <th>Settlement</th>
+                    <th class="num">Gross (native)</th>
+                    <th class="num">Net (USD)</th>
+                    <th class="num">Open orders</th>
+                    <th>FX status</th>
+                  </tr>
+                </thead>
+                <tbody id="exposure-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- View 2: Bots -->
+        <section class="view" data-view="bots" aria-label="Bots">
+          <div class="toolbar">
+            <div class="filter-pills" role="group" aria-label="Filter bots by mode">
+              <button class="pill is-active" data-mode-filter="all" type="button">All</button>
+              <button class="pill" data-mode-filter="shadow" type="button">Shadow</button>
+              <button class="pill" data-mode-filter="paper" type="button">Paper</button>
+              <button class="pill" data-mode-filter="live" type="button">Live</button>
+            </div>
+            <button class="btn btn-primary" type="button" data-goto="upload">Upload bot</button>
+          </div>
+
+          <div class="panel">
+            <div class="table-wrap">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Bot</th>
+                    <th>Mode</th>
+                    <th>Markets</th>
+                    <th>Config hash</th>
+                    <th class="num">Heartbeat</th>
+                    <th class="num">Day P&amp;L</th>
+                    <th class="num">Drawdown</th>
+                    <th>Status</th>
+                    <th class="num">Action</th>
+                  </tr>
+                </thead>
+                <tbody id="bots-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- View 3: Upload Bot -->
+        <section class="view" data-view="upload" aria-label="Upload bot">
+          <div class="two-col">
+            <div class="panel">
+              <div class="panel-header">
+                <div>
+                  <h2 class="panel-title">Register unified bot</h2>
+                  <p class="panel-desc">Every bot performs both analysis and execution and emits a single correlation chain</p>
+                </div>
+              </div>
+
+              <div class="dropzone" id="bot-dropzone" tabindex="0" role="button" aria-label="Drop a bot file (.json, .py, or .yaml) or click to browse">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" x2="12" y1="3" y2="15"/></svg>
+                <div class="dropzone-title" id="dropzone-label">Drop bot file (.json, .py, .yaml) or click to select</div>
+                <div class="dropzone-sub">Local validation only — nothing is executed or uploaded to a remote server</div>
+                <input type="file" id="bot-file-input" accept=".json,.py,.yaml,.yml,.txt" hidden />
+              </div>
+
+              <form id="upload-bot-form" class="form-grid" novalidate>
+                <label class="field">
+                  <span>Bot name</span>
+                  <input type="text" id="ub-name" required placeholder="e.g. Europe StatArb v2" />
+                </label>
+
+                <label class="field">
+                  <span>Mode</span>
+                  <select id="ub-mode">
+                    <option value="shadow">Shadow (live data, simulated fills)</option>
+                    <option value="paper" selected>Paper (paper venue)</option>
+                    <option value="live">Live (requires sign-off)</option>
+                  </select>
+                </label>
+
+                <label class="field field-full">
+                  <span>Markets (comma-separated)</span>
+                  <input type="text" id="ub-markets" required placeholder="US-EQ, FX-SPOT, CRYPTO-PERP" value="US-EQ, FX-SPOT" />
+                </label>
+
+                <label class="field">
+                  <span>Native currency</span>
+                  <select id="ub-ccy">
+                    <option value="USD">USD</option>
+                    <option value="EUR">EUR</option>
+                    <option value="GBP">GBP</option>
+                    <option value="JPY">JPY</option>
+                  </select>
+                </label>
+
+                <label class="field">
+                  <span>Max notional (USD)</span>
+                  <input type="number" id="ub-max-notional" min="1000" step="1000" value="250000" />
+                </label>
+
+                <label class="field">
+                  <span>Max drawdown halt (%)</span>
+                  <input type="number" id="ub-dd-limit" min="0.5" max="25" step="0.5" value="5" />
+                </label>
+
+                <label class="field">
+                  <span>Owner</span>
+                  <input type="text" id="ub-owner" value="Desk A" />
+                </label>
+
+                <label class="field field-full">
+                  <span>Manifest / strategy note</span>
+                  <textarea id="ub-code" rows="4" placeholder="Paste JSON manifest or Python strategy entrypoint summary..."></textarea>
+                </label>
+
+                <div class="form-actions field-full">
+                  <button type="submit" class="btn btn-primary">Validate and register bot</button>
+                  <button type="button" class="btn btn-secondary" id="load-sample-manifest">Load sample manifest</button>
+                </div>
+              </form>
+            </div>
+
+            <div class="panel">
+              <div class="panel-header">
+                <div>
+                  <h2 class="panel-title">Contract validation checklist</h2>
+                  <p class="panel-desc">Verified before a bot can emit intents</p>
+                </div>
+              </div>
+              <ul class="checklist" id="upload-checklist">
+                <li data-check="name"><span class="check-dot"></span>Unique bot name provided</li>
+                <li data-check="markets"><span class="check-dot"></span>At least one valid market/venue specified</li>
+                <li data-check="risk"><span class="check-dot"></span>Pre-trade notional and drawdown caps set</li>
+                <li data-check="chain"><span class="check-dot"></span>Emits unified Signal → OrderIntent → Order → Fill chain</li>
+                <li data-check="hash"><span class="check-dot"></span>Deterministic config hash computed</li>
+              </ul>
+              <div class="hash-preview">
+                <div class="kpi-label">Computed config hash</div>
+                <div class="mono-block" id="ub-hash-preview">sha256:pending</div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- View 4: Trade & Blotter -->
+        <section class="view" data-view="trade" aria-label="Trade and blotter">
+          <div class="two-col trade-layout">
+            <div class="panel">
+              <div class="panel-header">
+                <div>
+                  <h2 class="panel-title">Submit order intent</h2>
+                  <p class="panel-desc">Checked against pre-trade risk gates and kill switches before routing</p>
+                </div>
+              </div>
+
+              <form id="trade-form" class="form-grid" novalidate>
+                <label class="field field-full">
+                  <span>Bot</span>
+                  <select id="tr-bot"></select>
+                </label>
+
+                <label class="field">
+                  <span>Venue</span>
+                  <select id="tr-venue">
+                    <option value="NASDAQ">NASDAQ (US-EQ · T+1)</option>
+                    <option value="EBS-FX">EBS-FX (FX · T+2)</option>
+                    <option value="BINANCE-PERP">BINANCE-PERP (Crypto · T+0)</option>
+                    <option value="CME-GLOBEX">CME-GLOBEX (Futures · Daily)</option>
+                  </select>
+                </label>
+
+                <label class="field">
+                  <span>Symbol</span>
+                  <input type="text" id="tr-symbol" value="SPY" required />
+                </label>
+
+                <label class="field">
+                  <span>Side</span>
+                  <select id="tr-side">
+                    <option value="BUY">Buy</option>
+                    <option value="SELL">Sell</option>
+                  </select>
+                </label>
+
+                <label class="field">
+                  <span>Quantity</span>
+                  <input type="number" id="tr-qty" min="1" step="1" value="100" required />
+                </label>
+
+                <label class="field">
+                  <span>Limit price</span>
+                  <input type="number" id="tr-price" min="0.0001" step="0.01" value="582.40" required />
+                </label>
+
+                <label class="field">
+                  <span>Decision price (Signal)</span>
+                  <input type="number" id="tr-decision" min="0.0001" step="0.01" value="582.15" required />
+                </label>
+
+                <div class="gate-result field-full" id="trade-gate-msg" role="status">
+                  Pre-trade gates ready. Submit to generate linked Signal, OrderIntent, Order, and Drop Copy fill.
+                </div>
+
+                <div class="form-actions field-full">
+                  <button type="submit" class="btn btn-primary">Submit paper order</button>
+                </div>
+              </form>
+            </div>
+
+            <div class="panel">
+              <div class="panel-header">
+                <div>
+                  <h2 class="panel-title">Unified orders &amp; fills blotter</h2>
+                  <p class="panel-desc">Linked by correlation ID with FIX 35=8 status and source</p>
+                </div>
+                <span class="meta-mono" id="blotter-count">0 orders</span>
+              </div>
+              <div class="table-wrap">
+                <table class="data-table">
+                  <thead>
+                    <tr>
+                      <th>Correlation / ExecID</th>
+                      <th>Bot</th>
+                      <th>Venue</th>
+                      <th>Symbol</th>
+                      <th>Side</th>
+                      <th class="num">Qty</th>
+                      <th class="num">Fill px</th>
+                      <th class="num">IS (bps)</th>
+                      <th>ExecType</th>
+                      <th>Source</th>
+                    </tr>
+                  </thead>
+                  <tbody id="blotter-tbody"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- View 5: Recon & Ledger -->
+        <section class="view" data-view="recon" aria-label="Reconciliation and ledger">
+          <div class="toolbar">
+            <p class="toolbar-note">Drop Copy is authoritative for IBOR. Expected ABOR settlement differences are excluded from ReconBreaks.</p>
+            <div class="toolbar-actions">
+              <button class="btn btn-secondary" id="sim-replay-btn" type="button">Simulate duplicate replay</button>
+              <button class="btn btn-secondary" id="sim-bust-btn" type="button">Simulate trade bust (150=H)</button>
+            </div>
+          </div>
+
+          <div class="panel">
+            <div class="panel-header">
+              <div>
+                <h2 class="panel-title">IBOR vs. Drop Copy comparison</h2>
+                <p class="panel-desc">Intraday trade-date reconciliation by venue and symbol</p>
+              </div>
+            </div>
+            <div class="table-wrap">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Venue</th>
+                    <th>Symbol</th>
+                    <th>Ccy</th>
+                    <th class="num">Bot reported qty</th>
+                    <th class="num">Drop Copy qty</th>
+                    <th class="num">Diff</th>
+                    <th>Settle cycle</th>
+                    <th>Status</th>
+                  </tr>
+                </thead>
+                <tbody id="recon-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- View 6: Risk & Drills -->
+        <section class="view" data-view="risk" aria-label="Risk and kill switch drills">
+          <div class="two-col">
+            <div class="panel">
+              <div class="panel-header">
+                <div>
+                  <h2 class="panel-title">3-scope kill switch</h2>
+                  <p class="panel-desc">Pause blocks new intents and Cancel Open withdraws resting orders. Flattening always requires manual confirmation.</p>
+                </div>
+              </div>
+              <div class="scope-grid">
+                <div class="scope-card">
+                  <div class="scope-title">Global scope</div>
+                  <div class="scope-desc" id="global-scope-state">Accepting intents across all venues</div>
+                  <div class="scope-actions">
+                    <button class="btn btn-danger" id="scope-global-pause" type="button">Pause all &amp; cancel open</button>
+                    <button class="btn btn-secondary" id="scope-global-resume" type="button">Resume</button>
+                  </div>
+                </div>
+                <div class="scope-card">
+                  <div class="scope-title">Per-venue scope</div>
+                  <div class="scope-desc">Disable a single venue while leaving healthy markets live</div>
+                  <div class="scope-actions">
+                    <select id="venue-kill-select" aria-label="Select venue">
+                      <option value="NASDAQ">NASDAQ</option>
+                      <option value="EBS-FX">EBS-FX</option>
+                      <option value="BINANCE-PERP">BINANCE-PERP</option>
+                      <option value="CME-GLOBEX">CME-GLOBEX</option>
+                    </select>
+                    <button class="btn btn-secondary" id="venue-kill-toggle" type="button">Pause venue</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="panel">
+              <div class="panel-header">
+                <div>
+                  <h2 class="panel-title">FINRA 15-09 kill-switch drills</h2>
+                  <p class="panel-desc">Routine verification of Pause and Cancel Open round-trips</p>
+                </div>
+                <button class="btn btn-primary" id="run-drill-btn" type="button">Run drill</button>
+              </div>
+              <ul class="drill-list" id="drill-list"></ul>
+            </div>
+          </div>
+
+          <div class="panel">
+            <div class="panel-header">
+              <div>
+                <h2 class="panel-title">Immutable control audit log</h2>
+                <p class="panel-desc">Every Pause, Resume, Cancel Open, bot registration, and simulated replay</p>
+              </div>
+            </div>
+            <div class="table-wrap">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Time (UTC)</th>
+                    <th>Scope</th>
+                    <th>Target</th>
+                    <th>Action</th>
+                    <th>Actor</th>
+                    <th>Detail</th>
+                  </tr>
+                </thead>
+                <tbody id="audit-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <!-- Bot Detail Drawer -->
+  <div class="drawer-backdrop" id="drawer-backdrop" hidden>
+    <aside class="drawer" role="dialog" aria-modal="true" aria-labelledby="drawer-title">
+      <div class="drawer-header">
+        <div>
+          <h2 class="panel-title" id="drawer-title">Bot detail</h2>
+          <p class="panel-desc" id="drawer-subtitle"></p>
+        </div>
+        <button class="icon-btn" id="drawer-close" type="button" aria-label="Close bot detail">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+      <div class="drawer-body" id="drawer-body"></div>
+    </aside>
+  </div>
+
+  <!-- Kill Switch Confirmation Modal -->
+  <div class="modal-backdrop" id="kill-modal-backdrop" hidden>
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="kill-modal-title">
+      <h2 class="panel-title" id="kill-modal-title">Confirm global kill switch</h2>
+      <p class="panel-desc">This will immediately pause all bots, block new order intents, and mark open orders canceled. It will <strong>not</strong> auto-flatten existing positions.</p>
+      <label class="field">
+        <span>Reason (logged to audit trail)</span>
+        <input type="text" id="kill-reason-input" value="Manual operator pause" />
+      </label>
+      <div class="modal-actions">
+        <button class="btn btn-secondary" id="kill-cancel-btn" type="button">Cancel</button>
+        <button class="btn btn-danger" id="kill-confirm-btn" type="button">Pause all &amp; cancel open</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+
+  <script src="app.js"></script>
+</body>
+</html>
