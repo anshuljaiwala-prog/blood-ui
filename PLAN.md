@@ -55,7 +55,7 @@ Every event carries `event_id`, `bot_id`, `venue`, `asset_class`, `native_ccy`, 
 
 | Entity | Essential Fields | Purpose |
 | :--- | :--- | :--- |
-| `Bot` | `bot_id`, `name`, `mode` (`shadow` \| `paper` \| `live`), `config_hash`, `markets[]`, `owner`, `status` | Registry, version audit, promotion ladder |
+| `Bot` | `bot_id`, `name`, `mode` (`shadow` \| `paper` \| `live`), `config_hash`, `market_scope` (`ALL`), `owner`, `status` | Registry, version audit, promotion ladder (scans all connected markets) |
 | `Heartbeat` | `bot_id`, `ts`, `feed_age_ms`, `clock_skew_ms`, `error_count`, `queue_depth` | Liveness & silent-stall detection |
 | `Signal` | `correlation_id`, `bot_id`, `as_of`, `symbol`, `venue`, `decision_px`, `score`, `target_weight`, `null_rate`, `data_freshness` | Analysis decision anchor for attribution |
 | `OrderIntent` | `intent_id`, `correlation_id`, `bot_id`, `symbol`, `venue`, `side`, `qty`, `limit_px`, `urgency`, `ts` | Pre-trade risk gate & center-book netting input |
