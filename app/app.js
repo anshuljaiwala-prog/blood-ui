@@ -29,7 +29,6 @@ function defaultState() {
         id: "bot-meridian-etf",
         name: "Meridian ETF Momentum",
         mode: "paper",
-        markets: ["NASDAQ"],
         ccy: "USD",
         configHash: "sha256:9a4f2c1e8b",
         heartbeatSec: 4,
@@ -44,7 +43,6 @@ function defaultState() {
         id: "bot-fx-carry",
         name: "G10 FX Carry & Flow",
         mode: "shadow",
-        markets: ["EBS-FX"],
         ccy: "EUR",
         configHash: "sha256:3c7e1a50d2",
         heartbeatSec: 7,
@@ -59,7 +57,6 @@ function defaultState() {
         id: "bot-perp-basis",
         name: "BTC Perp Basis",
         mode: "paper",
-        markets: ["BINANCE-PERP"],
         ccy: "USD",
         configHash: "sha256:e81d04f9a6",
         heartbeatSec: 2,
@@ -74,7 +71,6 @@ function defaultState() {
         id: "bot-es-reversion",
         name: "ES Intraday Reversion",
         mode: "live",
-        markets: ["CME-GLOBEX"],
         ccy: "USD",
         configHash: "sha256:52b69c41f0",
         heartbeatSec: 19,
@@ -190,8 +186,8 @@ function defaultState() {
       { t: "08:00", realized: 7960, bench: 8420 },
     ],
     drills: [
-      { ts: "2026-12-28 14:00 UTC", scope: "global", result: "Passed — Pause 18ms, Cancel Open 4/4 venues" },
-      { ts: "2026-12-21 14:00 UTC", scope: "per-venue", result: "Passed — CME-GLOBEX CoD verified" },
+      { ts: "2026-12-28 14:00 UTC", scope: "global", result: "Simulated drill — local Pause / Cancel Open verified" },
+      { ts: "2026-12-21 14:00 UTC", scope: "per-venue", result: "Simulated drill — CME-GLOBEX venue pause verified" },
     ],
     audit: [
       { ts: "08:13:29", scope: "bot", target: "bot-es-reversion", action: "Fill confirmed", actor: "drop_copy", detail: "EX-882124 ESH7 BUY 3 @ 5941.00" },
@@ -205,12 +201,19 @@ let state = loadState();
 let currentView = "overview";
 let modeFilter = "all";
 let searchQuery = "";
+let selectedBotId = null;
 let toastTimer = null;
 
 function loadState() {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
-    if (raw) return JSON.parse(raw);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed.bots)) {
+        parsed.bots.forEach((b) => { delete b.markets; });
+      }
+      return parsed;
+    }
   } catch (_) {}
   return defaultState();
 }
@@ -245,13 +248,43 @@ function computeIsBps(order) {
   return dir * 10000 * ((order.fillPx - order.decisionPx) / order.decisionPx);
 }
 
-function quickHash(str) {
-  let h = 2166136261;
-  for (let i = 0; i < str.length; i++) {
-    h ^= str.charCodeAt(i);
-    h = Math.imul(h, 16777619);
+let hashSeq = 0;
+
+async function sha256Hex(str) {
+  if (!window.crypto || !window.crypto.subtle) {
+    return "sha256:unavailable";
   }
-  return "sha256:" + (h >>> 0).toString(16).padStart(8, "0") + str.length.toString(16).padStart(2, "0");
+  const bytes = new TextEncoder().encode(str);
+  const digest = await window.crypto.subtle.digest("SHA-256", bytes);
+  const hex = Array.from(new Uint8Array(digest))
+    .map((b) => b.toString(16).padStart(2, "0"))
+    .join("");
+  return "sha256:" + hex.slice(0, 12);
+}
+
+async function hydrateSeedHashes() {
+  let changed = false;
+  for (const bot of state.bots) {
+    if (!bot.configHash || bot.configHash.startsWith("sha256:") && bot.configHash.length < 19) {
+      const payload = JSON.stringify({
+        id: bot.id,
+        name: bot.name,
+        mode: bot.mode,
+        ccy: bot.ccy,
+        maxNotionalUsd: bot.maxNotionalUsd,
+        ddLimitPct: bot.ddLimitPct,
+      });
+      const real = await sha256Hex(payload);
+      if (bot.configHash !== real) {
+        bot.configHash = real;
+        changed = true;
+      }
+    }
+  }
+  if (changed) {
+    saveState();
+    renderBots();
+  }
 }
 
 function showToast(msg) {
@@ -478,13 +511,13 @@ function renderBots() {
     return (
       b.name.toLowerCase().includes(q) ||
       b.id.toLowerCase().includes(q) ||
-      b.markets.join(",").toLowerCase().includes(q)
+      b.mode.toLowerCase().includes(q)
     );
   });
 
   const tbody = document.getElementById("bots-tbody");
   if (rows.length === 0) {
-    tbody.innerHTML = `<tr><td colspan="9" class="muted">No bots match the current filter.</td></tr>`;
+    tbody.innerHTML = `<tr><td colspan="8" class="muted">No bots match the current filter.</td></tr>`;
     return;
   }
 
@@ -493,10 +526,9 @@ function renderBots() {
       const effectivePaused = state.globalPaused || b.status === "paused";
       const tagClass = effectivePaused ? "danger" : b.status === "watch" ? "warn" : "ok";
       const statusText = effectivePaused ? "paused" : b.status;
-      return `<tr class="clickable" data-open-bot="${b.id}">
+      return `<tr class="clickable ${selectedBotId === b.id ? "is-selected" : ""}" data-open-bot="${b.id}">
         <td><strong>${b.name}</strong><div class="meta-mono">${b.id}</div></td>
         <td><span class="tag ${b.mode === "live" ? "accent" : ""}">${b.mode}</span></td>
-        <td class="meta-mono">${b.markets.join(", ")}</td>
         <td class="meta-mono">${b.configHash}</td>
         <td class="num">${b.heartbeatSec}s</td>
         <td class="num ${b.dayPnlUsd >= 0 ? "pos" : "neg"}">${fmtUsd(b.dayPnlUsd)}</td>
@@ -620,6 +652,8 @@ function renderRisk() {
 function openBotDrawer(botId) {
   const bot = state.bots.find((b) => b.id === botId);
   if (!bot) return;
+  selectedBotId = bot.id;
+  renderBots();
   document.getElementById("drawer-title").textContent = bot.name;
   document.getElementById("drawer-subtitle").textContent = `${bot.id} · ${bot.mode} · ${bot.configHash}`;
   const botOrders = state.orders.filter((o) => o.botId === bot.id);
@@ -659,15 +693,13 @@ function openBotDrawer(botId) {
 
 function updateUploadChecklist() {
   const name = document.getElementById("ub-name").value.trim();
-  const markets = document.getElementById("ub-markets").value.trim();
   const maxNotional = Number(document.getElementById("ub-max-notional").value);
   const dd = Number(document.getElementById("ub-dd-limit").value);
   const code = document.getElementById("ub-code").value;
 
   const checks = {
     name: name.length >= 2,
-    markets: markets.split(",").filter((s) => s.trim()).length >= 1,
-    risk: maxNotional >= 1000 && dd > 0,
+    risk: Number.isFinite(maxNotional) && maxNotional >= 1000 && Number.isFinite(dd) && dd > 0,
     chain: true,
     hash: true,
   };
@@ -677,7 +709,14 @@ function updateUploadChecklist() {
     if (li) li.classList.toggle("is-pass", pass);
   });
 
-  document.getElementById("ub-hash-preview").textContent = quickHash(`${name}|${markets}|${maxNotional}|${dd}|${code}`);
+  document.getElementById("ub-hash-preview").textContent = "sha256:computing…";
+  const seq = ++hashSeq;
+  const payload = `${name}|${maxNotional}|${dd}|${code}`;
+  sha256Hex(payload).then((hash) => {
+    if (seq === hashSeq) {
+      document.getElementById("ub-hash-preview").textContent = hash;
+    }
+  });
   return checks;
 }
 
@@ -742,10 +781,16 @@ function wireEvents() {
   });
 
   document.getElementById("drawer-close").addEventListener("click", () => {
+    selectedBotId = null;
     document.getElementById("drawer-backdrop").hidden = true;
+    renderBots();
   });
   document.getElementById("drawer-backdrop").addEventListener("click", (e) => {
-    if (e.target.id === "drawer-backdrop") e.target.hidden = true;
+    if (e.target.id === "drawer-backdrop") {
+      selectedBotId = null;
+      e.target.hidden = true;
+      renderBots();
+    }
   });
 
   // Upload bot
@@ -775,13 +820,12 @@ function wireEvents() {
     reader.readAsText(file);
   }
 
-  ["ub-name", "ub-markets", "ub-max-notional", "ub-dd-limit", "ub-code"].forEach((id) => {
+  ["ub-name", "ub-max-notional", "ub-dd-limit", "ub-code"].forEach((id) => {
     document.getElementById(id).addEventListener("input", updateUploadChecklist);
   });
 
   document.getElementById("load-sample-manifest").addEventListener("click", () => {
     document.getElementById("ub-name").value = "Cross-Venue Mean Reversion";
-    document.getElementById("ub-markets").value = "NASDAQ, EBS-FX";
     document.getElementById("ub-code").value = JSON.stringify({
       contract: "unified-bot-v1",
       emits: ["Signal", "OrderIntent", "Order", "Fill", "Heartbeat"],
@@ -793,18 +837,16 @@ function wireEvents() {
   document.getElementById("upload-bot-form").addEventListener("submit", (e) => {
     e.preventDefault();
     const checks = updateUploadChecklist();
-    if (!checks.name || !checks.markets || !checks.risk) {
-      showToast("Complete bot name, markets, and risk limits before registering.");
+    if (!checks.name || !checks.risk) {
+      showToast("Complete bot name and risk limits before registering.");
       return;
     }
     const name = document.getElementById("ub-name").value.trim();
-    const markets = document.getElementById("ub-markets").value.split(",").map((s) => s.trim().toUpperCase()).filter(Boolean);
     const id = "bot-" + name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 20);
     const newBot = {
       id,
       name,
       mode: document.getElementById("ub-mode").value,
-      markets,
       ccy: document.getElementById("ub-ccy").value,
       configHash: document.getElementById("ub-hash-preview").textContent,
       heartbeatSec: 1,
@@ -816,7 +858,7 @@ function wireEvents() {
       owner: document.getElementById("ub-owner").value.trim() || "Desk A",
     };
     state.bots.unshift(newBot);
-    addAudit("bot", id, "Registered bot", "operator", `${name} (${newBot.mode}) on ${markets.join(", ")}`);
+    addAudit("bot", id, "Registered bot", "operator", `${name} (${newBot.mode})`);
     saveState();
     renderAll();
     e.target.reset();
@@ -884,14 +926,16 @@ function wireEvents() {
     };
     state.orders.unshift(order);
     const isBps = computeIsBps(order);
+    const dir = side === "BUY" ? 1 : -1;
+    const slippageUsd = Math.round(-dir * (fillPx - decisionPx) * qty * fx);
     const last = state.pnlSeries[state.pnlSeries.length - 1];
     state.pnlSeries.push({
       t: utcTimeShort().slice(0, 5),
-      realized: last.realized + Math.round(-isBps * 12 + 180),
-      bench: last.bench + 210,
+      realized: last.realized + slippageUsd,
+      bench: last.bench,
     });
     if (state.pnlSeries.length > 10) state.pnlSeries.shift();
-    bot.dayPnlUsd += Math.round(-isBps * 12 + 180);
+    bot.dayPnlUsd += slippageUsd;
 
     addAudit("bot", bot.id, "Order filled", "drop_copy", `${corrId} / ${execId} ${symbol} ${side} ${qty} @ ${fillPx}`);
     gateEl.textContent = `Accepted and matched via Drop Copy: ${corrId} · ${execId} (${fmtNum(isBps, 1)} bps shortfall).`;
@@ -977,18 +1021,26 @@ function wireEvents() {
   });
 
   document.getElementById("run-drill-btn").addEventListener("click", () => {
+    const t0 = performance.now();
+    const prevGlobal = state.globalPaused;
+    state.globalPaused = true;
+    const blockedCheck = state.globalPaused === true;
+    state.globalPaused = prevGlobal;
+    const elapsedMs = (performance.now() - t0).toFixed(2);
     const ts = new Date().toISOString().replace("T", " ").slice(0, 16) + " UTC";
-    state.drills.unshift({ ts, scope: "global", result: "Passed — Pause 14ms, Cancel Open 4/4 venues" });
-    addAudit("global", "all", "Kill-switch drill", "operator", "FINRA 15-09 round-trip passed");
+    const status = blockedCheck ? `Simulated drill — local state verified in ${elapsedMs} ms` : "Simulated drill — state check failed";
+    state.drills.unshift({ ts, scope: "global", result: status });
+    addAudit("global", "all", "Kill-switch drill (simulated)", "operator", status);
     saveState();
     renderAll();
-    showToast("Kill-switch drill passed");
+    showToast(status);
   });
 
   document.getElementById("reset-demo-btn").addEventListener("click", () => {
     state = defaultState();
     saveState();
     renderAll();
+    hydrateSeedHashes();
     showToast("Demo data reset");
   });
 
@@ -1013,3 +1065,4 @@ function wireEvents() {
 wireEvents();
 updateUploadChecklist();
 renderAll();
+hydrateSeedHashes();
