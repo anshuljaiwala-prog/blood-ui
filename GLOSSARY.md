@@ -7,7 +7,7 @@ Bounded context for observing unified multi-market trading bots, reconciling exe
 ### Core Entities
 
 **Bot**:
-A single autonomous unit that performs both market analysis and trade execution across one or more markets.
+A single autonomous unit that performs both market analysis and trade execution and scans across all connected markets without restriction.
 _Avoid_: Analysis bot, execution bot, strategy agent, worker
 
 **Correlation ID**:
