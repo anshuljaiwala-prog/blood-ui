@@ -14,7 +14,6 @@ const VENUE_META = {
 const VIEW_META = {
   overview: ["Overview", "Exception queue, cross-market exposure, and intraday P&L"],
   bots: ["Bots", "Unified bots performing both analysis and execution"],
-  upload: ["Upload bot", "Validate and register a new unified bot manifest"],
   trade: ["Trade & blotter", "Pre-trade gated paper orders and linked execution chain"],
   recon: ["Recon & ledger", "Authoritative Drop Copy vs. bot self-reported IBOR"],
   risk: ["Risk & drills", "3-scope kill switch, FINRA 15-09 drills, and audit trail"],
@@ -721,18 +720,32 @@ function updateUploadChecklist() {
 }
 
 function wireEvents() {
-  document.querySelectorAll(".nav-item, [data-goto]").forEach((btn) => {
-    btn.addEventListener("click", () => {
-      const target = btn.dataset.view || btn.dataset.goto;
-      setView(target);
-    });
+  document.querySelectorAll(".nav-item[data-view]").forEach((btn) => {
+    btn.addEventListener("click", () => setView(btn.dataset.view));
+  });
+
+  const openUploadModal = () => {
+    document.getElementById("sidebar").classList.remove("is-open");
+    document.getElementById("upload-modal-backdrop").hidden = false;
+    updateUploadChecklist();
+    document.getElementById("ub-name").focus();
+  };
+  const closeUploadModal = () => {
+    document.getElementById("upload-modal-backdrop").hidden = true;
+  };
+
+  document.querySelectorAll("[data-open-upload]").forEach((btn) => {
+    btn.addEventListener("click", openUploadModal);
+  });
+  document.getElementById("upload-close-btn").addEventListener("click", closeUploadModal);
+  document.getElementById("upload-cancel-btn").addEventListener("click", closeUploadModal);
+  document.getElementById("upload-modal-backdrop").addEventListener("click", (e) => {
+    if (e.target.id === "upload-modal-backdrop") closeUploadModal();
   });
 
   document.getElementById("mobile-menu-btn").addEventListener("click", () => {
     document.getElementById("sidebar").classList.toggle("is-open");
   });
-
-  document.getElementById("quick-upload-btn").addEventListener("click", () => setView("upload"));
 
   document.getElementById("global-search").addEventListener("input", (e) => {
     searchQuery = e.target.value;
@@ -864,6 +877,7 @@ function wireEvents() {
     e.target.reset();
     document.getElementById("dropzone-label").textContent = "Drop bot file (.json, .py, .yaml) or click to select";
     updateUploadChecklist();
+    closeUploadModal();
     showToast(`Registered ${name}`);
     setView("bots");
   });
@@ -1047,18 +1061,21 @@ function wireEvents() {
   // Keyboard shortcuts
   document.addEventListener("keydown", (e) => {
     const tag = e.target.tagName;
-    if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") {
-      if (e.key === "Escape") e.target.blur();
+    if (e.key === "Escape") {
+      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") e.target.blur();
+      selectedBotId = null;
+      document.getElementById("drawer-backdrop").hidden = true;
+      document.getElementById("upload-modal-backdrop").hidden = true;
+      document.getElementById("kill-modal-backdrop").hidden = true;
+      renderBots();
       return;
     }
-    const map = { "1": "overview", "2": "bots", "3": "upload", "4": "trade", "5": "recon", "6": "risk" };
+    if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+    const map = { "1": "overview", "2": "bots", "3": "trade", "4": "recon", "5": "risk" };
     if (map[e.key]) setView(map[e.key]);
     if (e.key === "/") { e.preventDefault(); document.getElementById("global-search").focus(); }
+    if (e.key.toLowerCase() === "u") { e.preventDefault(); openUploadModal(); }
     if (e.key.toLowerCase() === "k") openKillModal();
-    if (e.key === "Escape") {
-      document.getElementById("drawer-backdrop").hidden = true;
-      document.getElementById("kill-modal-backdrop").hidden = true;
-    }
   });
 }
 
